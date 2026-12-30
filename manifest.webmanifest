@@ -1,15 +1,16 @@
 {
-  "name": "IPSC Calc Pro",
-  "short_name": "IPSC Calc",
-  "description": "Calculadora de Hit Factor, passagens, ranking e fator de potência para IPSC.",
+  "name": "Alvarez IPSC",
+  "short_name": "Alvarez IPSC",
+  "description": "Calculadora de Hit Factor e regras do IPSC em português, num app só para usar no estande, inclusive offline.",
   "lang": "pt-BR",
+  "dir": "ltr",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0f17",
-  "theme_color": "#0b0f17",
+  "background_color": "#050a13",
+  "theme_color": "#050a13",
   "categories": [
     "sports",
     "utilities"
@@ -26,6 +27,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "icon-512.png",
