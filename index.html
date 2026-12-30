@@ -772,6 +772,26 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    .toast.has-action {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .toast-action {
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-weight: 900;
+      cursor: pointer;
+      padding: 6px 2px;
+      margin: -6px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
     .total-badge {
       font-size: 11px;
       font-weight: 700;
@@ -858,7 +878,7 @@
           <span>Impactos / Alvos</span>
           <div style="display: inline-flex; align-items: center; gap: 6px;">
             <div style="display: inline-flex; align-items: center; gap: 3px; background: var(--card-alt); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px;">
-              <span style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: none; letter-spacing: 0;">Volume</span>
+              <span style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: none; letter-spacing: 0;">Volume da voz</span>
               <input type="text" id="voiceVolume" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="75" oninput="onVoiceVolumeChange()" aria-label="Volume da voz em porcentagem" style="width: 34px; padding: 2px 2px; border: none; background: transparent; color: var(--text); font-size: 12px; font-weight: 800; text-align: right;" />
               <span style="font-size: 11px; font-weight: 800; color: var(--text-muted);">%</span>
             </div>
@@ -978,7 +998,7 @@
       <div class="card">
         <div class="btn-row" style="margin-top: 0;">
           <button type="button" id="saveRunBtn" class="btn btn-primary" onclick="registerRun()">✅ Salvar Passagem</button>
-          <button type="button" class="btn btn-secondary" onclick="resetFields()">↺ Limpar</button>
+          <button type="button" class="btn btn-secondary" onclick="clearFieldsWithUndo()">↺ Limpar</button>
         </div>
 
         <button type="button" class="btn btn-accent mt-2" onclick="finishTraining()">
@@ -1139,6 +1159,7 @@
     };
 
     let toastTimer = null;
+    let pendingUndo = null;
 
     function parseDecimal(val) {
       if (typeof val !== 'string') return NaN;
@@ -1156,15 +1177,74 @@
         .replace(/'/g, '&#39;');
     }
 
+    function scheduleToastHide(ms, undoToken) {
+      const el = document.getElementById('toast');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        if (undoToken && (!pendingUndo || pendingUndo.token !== undoToken)) return;
+        pendingUndo = null;
+        if (el) {
+          el.classList.remove('show');
+          el.classList.remove('has-action');
+        }
+      }, ms);
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       if (!el) return;
+      pendingUndo = null;
       el.textContent = msg;
+      el.classList.remove('has-action');
       el.classList.add('show');
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(function () {
+      scheduleToastHide(2200, null);
+    }
+
+    function showUndoToast(msg, kind, undoFn) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      const token = {};
+      pendingUndo = { token: token, kind: kind, undoFn: undoFn };
+
+      const text = document.createElement('span');
+      text.textContent = msg;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'toast-action';
+      button.textContent = 'Desfazer';
+      button.addEventListener('click', function () {
+        if (!pendingUndo || pendingUndo.token !== token) return;
+        const fn = pendingUndo.undoFn;
+        pendingUndo = null;
         el.classList.remove('show');
-      }, 2200);
+        el.classList.remove('has-action');
+        fn();
+      });
+
+      el.innerHTML = '';
+      el.appendChild(text);
+      el.appendChild(button);
+      el.classList.add('has-action');
+      el.classList.add('show');
+      scheduleToastHide(6000, token);
+    }
+
+    function formatPowerFactorValue(pf, minor) {
+      if (Math.abs(pf - minor) >= 1) return pf.toFixed(1);
+      let decimals = 2;
+      while (decimals < 10 &&
+        ((pf < minor && Number(pf.toFixed(decimals)) >= minor) ||
+         (pf > minor && Number(pf.toFixed(decimals)) <= minor))) {
+        decimals++;
+      }
+      return pf.toFixed(decimals).replace('.', ',');
+    }
+
+    function formatPowerFactorMissing(diff) {
+      let decimals = 2;
+      while (decimals < 10 && Number(diff.toFixed(decimals)) === 0) decimals++;
+      if (Number(diff.toFixed(decimals)) === 0) return 'menos de 0,0000000001';
+      return diff.toFixed(decimals).replace('.', ',');
     }
 
     function saveRuns() {
@@ -1325,6 +1405,49 @@
       document.getElementById('totalHitsBadge').textContent = totalImpacts + (totalImpacts === 1 ? ' tiro' : ' tiros');
     }
 
+    function snapshotFormState() {
+      const stageInput = document.getElementById('stageName');
+      const saveBtn = document.getElementById('saveRunBtn');
+      return {
+        counts: Object.assign({}, state.counts),
+        stageTime: document.getElementById('stageTime').value,
+        shooterName: document.getElementById('shooterName').value,
+        stageName: stageInput ? stageInput.value : '',
+        editingRunId: state.editingRunId,
+        scoringMode: state.scoringMode,
+        saveButtonText: saveBtn ? saveBtn.textContent : ''
+      };
+    }
+
+    function restoreFormState(snapshot) {
+      if (!snapshot) return;
+      setScoringMode(snapshot.scoringMode === 'major' ? 'major' : 'minor');
+      state.counts = Object.assign({ A: 0, C: 0, D: 0, PP: 0, M: 0, NS: 0, P: 0 }, snapshot.counts);
+      ['A', 'C', 'D', 'PP', 'M', 'NS', 'P'].forEach(function (k) {
+        document.getElementById('count-' + k).textContent = String(state.counts[k] || 0);
+      });
+      document.getElementById('stageTime').value = snapshot.stageTime || '';
+      document.getElementById('shooterName').value = snapshot.shooterName || '';
+      const stageInput = document.getElementById('stageName');
+      if (stageInput) stageInput.value = snapshot.stageName || '';
+      state.editingRunId = snapshot.editingRunId;
+      const saveBtn = document.getElementById('saveRunBtn');
+      if (saveBtn && snapshot.saveButtonText) saveBtn.textContent = snapshot.saveButtonText;
+      recalculateHitFactor();
+    }
+
+    function isFormStateEmpty(snapshot) {
+      const counts = snapshot.counts || {};
+      const hasCount = ['A', 'C', 'D', 'PP', 'M', 'NS', 'P'].some(function (k) {
+        return (counts[k] || 0) !== 0;
+      });
+      return !hasCount &&
+        !String(snapshot.stageTime || '').trim() &&
+        !String(snapshot.shooterName || '').trim() &&
+        !String(snapshot.stageName || '').trim() &&
+        snapshot.editingRunId === null;
+    }
+
     function resetFields() {
       state.counts = { A: 0, C: 0, D: 0, PP: 0, M: 0, NS: 0, P: 0 };
       ['A', 'C', 'D', 'PP', 'M', 'NS', 'P'].forEach(function (k) {
@@ -1338,7 +1461,24 @@
       const saveBtn = document.getElementById('saveRunBtn');
       if (saveBtn) saveBtn.textContent = '✅ Salvar Passagem';
       recalculateHitFactor();
-      showToast('Contadores limpos');
+    }
+
+    function clearFieldsWithUndo() {
+      const snapshot = snapshotFormState();
+      if (isFormStateEmpty(snapshot)) {
+        if (pendingUndo && pendingUndo.kind === 'clear') {
+          // Clique repetido em Limpar não substitui o desfazer original.
+          scheduleToastHide(6000, pendingUndo.token);
+        } else {
+          showToast('Contadores já estão limpos');
+        }
+        return;
+      }
+      resetFields();
+      showUndoToast('Contadores limpos', 'clear', function () {
+        restoreFormState(snapshot);
+        showToast('Contadores restaurados');
+      });
     }
 
     function registerRun() {
@@ -1442,11 +1582,25 @@
     }
 
     function deleteRun(id) {
-      if (state.editingRunId === id) resetFields();
-      state.runs = state.runs.filter(function (r) { return r.id !== id; });
+      const index = state.runs.findIndex(function (r) { return r.id === id; });
+      if (index === -1) return;
+      const removedRun = JSON.parse(JSON.stringify(state.runs[index]));
+      const formSnapshot = state.editingRunId === id ? snapshotFormState() : null;
+      if (formSnapshot) resetFields();
+      state.runs.splice(index, 1);
       saveRuns();
       refreshUI();
-      showToast('Passagem removida');
+      showUndoToast('Passagem removida', 'delete-run', function () {
+        const alreadyRestored = state.runs.some(function (r) { return r.id === removedRun.id; });
+        if (!alreadyRestored) {
+          const insertAt = Math.min(index, state.runs.length);
+          state.runs.splice(insertAt, 0, removedRun);
+          saveRuns();
+          refreshUI();
+        }
+        if (formSnapshot) restoreFormState(formSnapshot);
+        showToast('Passagem restaurada');
+      });
     }
 
     function selectShooter(name) {
@@ -1960,7 +2114,7 @@
       const fps = state.velUnit === 'ms' ? avgVel * 3.28084 : avgVel;
       const pf = (weight * fps) / 1000;
 
-      pfEl.textContent = pf.toFixed(1);
+      pfEl.textContent = formatPowerFactorValue(pf, category.minor);
       detailEl.textContent = category.label + ' • Média: ' + avgVel.toFixed(1) + ' ' + state.velUnit +
         ' (' + fps.toFixed(1) + ' fps) • ' + vels.length + (vels.length === 1 ? ' disparo' : ' disparos');
 
@@ -1969,7 +2123,8 @@
         statusEl.textContent = 'APROVADO (' + category.label + ' ≥ ' + category.minor + ')';
       } else {
         statusEl.className = 'pf-status pf-sub';
-        statusEl.textContent = 'ABAIXO DO MÍNIMO (' + category.label + ' < ' + category.minor + ')';
+        statusEl.textContent = 'ABAIXO DO MÍNIMO (' + category.label + ' < ' + category.minor +
+          ' • faltam ' + formatPowerFactorMissing(category.minor - pf) + ')';
       }
     }
 
