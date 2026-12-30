@@ -3,10 +3,11 @@
    site vizinho /ipsc-regras/assets/ e entram em cache sob demanda. */
 'use strict';
 
-var VERSION = 'v1';
+var VERSION = 'v2';
 var CORE_CACHE = 'alvarez-ipsc-core-' + VERSION;
-var BOOK_CACHE = 'alvarez-ipsc-books-' + VERSION;
-var BOOK_LIMIT = 80;
+/* Nome estável de propósito: atualizar o app não pode apagar os
+   ~23 MB de páginas já baixadas para offline. */
+var BOOK_CACHE = 'alvarez-ipsc-books-v1';
 
 var CORE_ASSETS = [
   './',
@@ -34,7 +35,7 @@ self.addEventListener('activate', function (event) {
       .then(function (keys) {
         return Promise.all(keys.map(function (key) {
           var ours = key.indexOf('alvarez-ipsc-') === 0;
-          var current = key === CORE_CACHE || key === BOOK_CACHE;
+          var current = key === CORE_CACHE || key.indexOf('alvarez-ipsc-books-') === 0;
           return ours && !current ? caches.delete(key) : Promise.resolve(false);
         }));
       })
@@ -47,33 +48,14 @@ function isBookPage(url) {
     /\/ipsc-regras\/assets\/book(?:-[a-z]+)?\/p\d+\.(?:png|webp)$/i.test(url.pathname);
 }
 
-function pruneBookCache(cache) {
-  return cache.keys().then(function (keys) {
-    var excess = keys.length - BOOK_LIMIT;
-    if (excess <= 0) return Promise.resolve();
-    return Promise.all(keys.slice(0, excess).map(function (request) {
-      return cache.delete(request);
-    }));
-  });
-}
-
 function bookPageResponse(request) {
   return caches.open(BOOK_CACHE).then(function (cache) {
     return cache.match(request).then(function (cached) {
-      if (cached) {
-        /* Renova a posição na fila (LRU simples) sem bloquear a resposta. */
-        var refresh = cached.clone();
-        cache.delete(request)
-          .then(function () { return cache.put(request, refresh); })
-          .catch(function () {});
-        return cached;
-      }
+      if (cached) return cached;
       return fetch(request).then(function (response) {
         if (response && response.ok) {
           var copy = response.clone();
-          cache.put(request, copy)
-            .then(function () { return pruneBookCache(cache); })
-            .catch(function () {});
+          cache.put(request, copy).catch(function () {});
         }
         return response;
       });

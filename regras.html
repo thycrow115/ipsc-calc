@@ -25,7 +25,8 @@
   }
   button, input { font: inherit; }
   button { cursor: pointer; }
-  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 32px; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top, 0px)) 16px 32px; }
+  body.embedded .wrap { padding-top: 20px; }
 
   /* topo igual ao IPSC Calc Pro: logo à esquerda, título + subtítulo empilhados à direita */
   header { display: flex; align-items: center; gap: 12px; margin: 0 2px 14px; }
@@ -73,6 +74,32 @@
     background: transparent; color: #8b98ad; font-size: 18px; display: none;
   }
   .clear.show { display: block; }
+
+
+  /* download completo das páginas para offline */
+  .offlinebar {
+    display: flex; align-items: center; gap: 10px;
+    background: #0d1626; border: 1px solid rgba(255,161,26,.45);
+    border-radius: 14px; padding: 10px 12px; margin: 12px 0 0;
+  }
+  .offlinebar .otext { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; color: #c2cfe1; }
+  .offlinebar .otext b { color: #fff; }
+  .offlinebar .oprogress {
+    height: 6px; border-radius: 999px; background: #1d2a44;
+    overflow: hidden; margin-top: 7px;
+  }
+  .offlinebar .oprogress i {
+    display: block; height: 100%; width: 0; border-radius: inherit;
+    background: linear-gradient(90deg, #ffa31a, #ff7a1a); transition: width .2s ease;
+  }
+  .offlinebar .obtn {
+    flex: 0 0 auto; min-height: 42px; border: 0; border-radius: 10px;
+    background: linear-gradient(135deg, #ffa31a, #ff7a1a); color: #191003;
+    font: inherit; font-size: 13px; font-weight: 800; padding: 9px 13px; cursor: pointer;
+  }
+  .offlinebar .obtn:disabled { opacity: .55; cursor: default; }
+  .offlinebar.done { padding-top: 8px; padding-bottom: 8px; border-color: #1d2a44; }
+  .offlinebar.done .oprogress { display: none; }
 
   /* categorias — uma fileira só, sem aba de busca (a busca fica sempre no topo) */
   .cats {
@@ -195,8 +222,10 @@
   .viewer[hidden] { display: none !important; }
   .vbar {
     display: flex; align-items: center; gap: 10px;
-    padding: 12px 14px; background: #0d1626; border-bottom: 1px solid #1d2a44;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px;
+    background: #0d1626; border-bottom: 1px solid #1d2a44;
   }
+  body.embedded .vbar { padding-top: 12px; }
   .vbar .vtitle { min-width: 0; flex: 1; }
   .vbar .vtitle b { display: block; font-size: 15px; line-height: 1.25; }
   .vbar .vtitle span { display: block; font-size: 12.5px; color: #8b98ad; margin-top: 1px; }
@@ -281,6 +310,15 @@
       <button class="clear" id="clear" type="button" aria-label="Limpar busca">&times;</button>
     </div>
   </div>
+
+
+  <section class="offlinebar" id="offlineBar" aria-live="polite">
+    <div class="otext">
+      <span id="offlineText"><b>Páginas dos livros offline:</b> conferindo o que já está baixado…</span>
+      <div class="oprogress" aria-hidden="true"><i id="offlineProgress"></i></div>
+    </div>
+    <button class="obtn" id="offlineBtn" type="button" disabled>Baixar páginas</button>
+  </section>
 
   <nav class="cats" aria-label="Categorias">
     <button type="button" data-tab="dq" aria-pressed="false">DQ</button>
@@ -10109,6 +10147,162 @@ document.addEventListener("click", function(e){
   var row = e.target.closest(".row[data-i]"); if(!row) return;
   pick(parseInt(row.dataset.i, 10));
 });
+
+/* ---------- download completo das páginas dos livros (offline) ----------
+   A lista abaixo foi gerada dos arquivos reais das pastas de livros do pacote
+   publicado: 311 páginas, ~23,5 MB. Nada baixa sozinho: só quando a pessoa
+   toca no botão. O cache tem nome estável (o mesmo do sw.js) para uma
+   atualização comum do app não apagar as páginas já baixadas. */
+var OFFLINE_BOOK_CACHE = "alvarez-ipsc-books-v1";
+var OFFLINE_BOOK_PAGES = ["../ipsc-regras/assets/book/p7.png","../ipsc-regras/assets/book/p8.png","../ipsc-regras/assets/book/p9.png","../ipsc-regras/assets/book/p10.png","../ipsc-regras/assets/book/p11.png","../ipsc-regras/assets/book/p12.png","../ipsc-regras/assets/book/p13.png","../ipsc-regras/assets/book/p14.png","../ipsc-regras/assets/book/p15.png","../ipsc-regras/assets/book/p16.png","../ipsc-regras/assets/book/p17.png","../ipsc-regras/assets/book/p18.png","../ipsc-regras/assets/book/p19.png","../ipsc-regras/assets/book/p20.png","../ipsc-regras/assets/book/p21.png","../ipsc-regras/assets/book/p22.png","../ipsc-regras/assets/book/p23.png","../ipsc-regras/assets/book/p24.png","../ipsc-regras/assets/book/p25.png","../ipsc-regras/assets/book/p26.png","../ipsc-regras/assets/book/p27.png","../ipsc-regras/assets/book/p28.png","../ipsc-regras/assets/book/p29.png","../ipsc-regras/assets/book/p30.png","../ipsc-regras/assets/book/p31.png","../ipsc-regras/assets/book/p32.png","../ipsc-regras/assets/book/p33.png","../ipsc-regras/assets/book/p34.png","../ipsc-regras/assets/book/p35.png","../ipsc-regras/assets/book/p36.png","../ipsc-regras/assets/book/p37.png","../ipsc-regras/assets/book/p38.png","../ipsc-regras/assets/book/p39.png","../ipsc-regras/assets/book/p40.png","../ipsc-regras/assets/book/p41.png","../ipsc-regras/assets/book/p42.png","../ipsc-regras/assets/book/p43.png","../ipsc-regras/assets/book/p44.png","../ipsc-regras/assets/book/p45.png","../ipsc-regras/assets/book/p46.png","../ipsc-regras/assets/book/p47.png","../ipsc-regras/assets/book/p48.png","../ipsc-regras/assets/book/p49.png","../ipsc-regras/assets/book/p50.png","../ipsc-regras/assets/book/p51.png","../ipsc-regras/assets/book/p52.png","../ipsc-regras/assets/book/p53.png","../ipsc-regras/assets/book/p54.webp","../ipsc-regras/assets/book/p55.webp","../ipsc-regras/assets/book/p56.png","../ipsc-regras/assets/book/p57.webp","../ipsc-regras/assets/book/p58.webp","../ipsc-regras/assets/book/p59.png","../ipsc-regras/assets/book/p60.png","../ipsc-regras/assets/book/p61.png","../ipsc-regras/assets/book/p62.png","../ipsc-regras/assets/book/p63.png","../ipsc-regras/assets/book/p64.png","../ipsc-regras/assets/book/p65.png","../ipsc-regras/assets/book/p66.png","../ipsc-regras/assets/book/p67.png","../ipsc-regras/assets/book/p68.png","../ipsc-regras/assets/book/p69.png","../ipsc-regras/assets/book/p70.png","../ipsc-regras/assets/book/p71.png","../ipsc-regras/assets/book/p72.png","../ipsc-regras/assets/book-pcc/p7.png","../ipsc-regras/assets/book-pcc/p8.png","../ipsc-regras/assets/book-pcc/p9.png","../ipsc-regras/assets/book-pcc/p10.png","../ipsc-regras/assets/book-pcc/p11.png","../ipsc-regras/assets/book-pcc/p12.png","../ipsc-regras/assets/book-pcc/p13.png","../ipsc-regras/assets/book-pcc/p14.png","../ipsc-regras/assets/book-pcc/p15.png","../ipsc-regras/assets/book-pcc/p16.png","../ipsc-regras/assets/book-pcc/p17.png","../ipsc-regras/assets/book-pcc/p18.png","../ipsc-regras/assets/book-pcc/p19.png","../ipsc-regras/assets/book-pcc/p20.png","../ipsc-regras/assets/book-pcc/p21.png","../ipsc-regras/assets/book-pcc/p22.png","../ipsc-regras/assets/book-pcc/p23.png","../ipsc-regras/assets/book-pcc/p24.png","../ipsc-regras/assets/book-pcc/p25.png","../ipsc-regras/assets/book-pcc/p26.png","../ipsc-regras/assets/book-pcc/p27.png","../ipsc-regras/assets/book-pcc/p28.png","../ipsc-regras/assets/book-pcc/p29.png","../ipsc-regras/assets/book-pcc/p30.png","../ipsc-regras/assets/book-pcc/p31.png","../ipsc-regras/assets/book-pcc/p32.png","../ipsc-regras/assets/book-pcc/p33.png","../ipsc-regras/assets/book-pcc/p34.png","../ipsc-regras/assets/book-pcc/p35.png","../ipsc-regras/assets/book-pcc/p36.png","../ipsc-regras/assets/book-pcc/p37.png","../ipsc-regras/assets/book-pcc/p38.png","../ipsc-regras/assets/book-pcc/p39.png","../ipsc-regras/assets/book-pcc/p40.png","../ipsc-regras/assets/book-pcc/p41.png","../ipsc-regras/assets/book-pcc/p42.png","../ipsc-regras/assets/book-pcc/p43.png","../ipsc-regras/assets/book-pcc/p44.png","../ipsc-regras/assets/book-pcc/p45.png","../ipsc-regras/assets/book-pcc/p46.png","../ipsc-regras/assets/book-pcc/p47.png","../ipsc-regras/assets/book-pcc/p48.png","../ipsc-regras/assets/book-pcc/p49.png","../ipsc-regras/assets/book-pcc/p50.webp","../ipsc-regras/assets/book-pcc/p51.webp","../ipsc-regras/assets/book-pcc/p52.webp","../ipsc-regras/assets/book-pcc/p53.webp","../ipsc-regras/assets/book-pcc/p54.webp","../ipsc-regras/assets/book-pcc/p55.webp","../ipsc-regras/assets/book-pcc/p56.webp","../ipsc-regras/assets/book-pcc/p57.webp","../ipsc-regras/assets/book-pcc/p58.webp","../ipsc-regras/assets/book-pcc/p59.png","../ipsc-regras/assets/book-pcc/p60.png","../ipsc-regras/assets/book-pcc/p61.png","../ipsc-regras/assets/book-pcc/p62.webp","../ipsc-regras/assets/book-pcc/p63.webp","../ipsc-regras/assets/book-pcc/p64.webp","../ipsc-regras/assets/book-pcc/p65.png","../ipsc-regras/assets/book-pcc/p66.webp","../ipsc-regras/assets/book-pcc/p67.webp","../ipsc-regras/assets/book-pcc/p68.webp","../ipsc-regras/assets/book-rifle/p7.png","../ipsc-regras/assets/book-rifle/p8.png","../ipsc-regras/assets/book-rifle/p9.png","../ipsc-regras/assets/book-rifle/p10.png","../ipsc-regras/assets/book-rifle/p11.png","../ipsc-regras/assets/book-rifle/p12.png","../ipsc-regras/assets/book-rifle/p13.png","../ipsc-regras/assets/book-rifle/p14.png","../ipsc-regras/assets/book-rifle/p15.png","../ipsc-regras/assets/book-rifle/p16.png","../ipsc-regras/assets/book-rifle/p17.png","../ipsc-regras/assets/book-rifle/p18.png","../ipsc-regras/assets/book-rifle/p19.png","../ipsc-regras/assets/book-rifle/p20.png","../ipsc-regras/assets/book-rifle/p21.png","../ipsc-regras/assets/book-rifle/p22.png","../ipsc-regras/assets/book-rifle/p23.png","../ipsc-regras/assets/book-rifle/p24.png","../ipsc-regras/assets/book-rifle/p25.png","../ipsc-regras/assets/book-rifle/p26.png","../ipsc-regras/assets/book-rifle/p27.png","../ipsc-regras/assets/book-rifle/p28.png","../ipsc-regras/assets/book-rifle/p29.png","../ipsc-regras/assets/book-rifle/p30.png","../ipsc-regras/assets/book-rifle/p31.png","../ipsc-regras/assets/book-rifle/p32.png","../ipsc-regras/assets/book-rifle/p33.png","../ipsc-regras/assets/book-rifle/p34.png","../ipsc-regras/assets/book-rifle/p35.png","../ipsc-regras/assets/book-rifle/p36.png","../ipsc-regras/assets/book-rifle/p37.png","../ipsc-regras/assets/book-rifle/p38.png","../ipsc-regras/assets/book-rifle/p39.png","../ipsc-regras/assets/book-rifle/p40.png","../ipsc-regras/assets/book-rifle/p41.png","../ipsc-regras/assets/book-rifle/p42.png","../ipsc-regras/assets/book-rifle/p43.png","../ipsc-regras/assets/book-rifle/p44.png","../ipsc-regras/assets/book-rifle/p45.png","../ipsc-regras/assets/book-rifle/p46.png","../ipsc-regras/assets/book-rifle/p47.png","../ipsc-regras/assets/book-rifle/p48.png","../ipsc-regras/assets/book-rifle/p49.png","../ipsc-regras/assets/book-rifle/p50.webp","../ipsc-regras/assets/book-rifle/p51.webp","../ipsc-regras/assets/book-rifle/p52.webp","../ipsc-regras/assets/book-rifle/p53.webp","../ipsc-regras/assets/book-rifle/p54.webp","../ipsc-regras/assets/book-rifle/p55.webp","../ipsc-regras/assets/book-rifle/p56.webp","../ipsc-regras/assets/book-rifle/p57.webp","../ipsc-regras/assets/book-rifle/p58.webp","../ipsc-regras/assets/book-rifle/p59.png","../ipsc-regras/assets/book-rifle/p60.png","../ipsc-regras/assets/book-rifle/p61.png","../ipsc-regras/assets/book-rifle/p62.webp","../ipsc-regras/assets/book-rifle/p63.webp","../ipsc-regras/assets/book-rifle/p64.webp","../ipsc-regras/assets/book-rifle/p65.png","../ipsc-regras/assets/book-rifle/p66.webp","../ipsc-regras/assets/book-rifle/p67.webp","../ipsc-regras/assets/book-rifle/p68.webp","../ipsc-regras/assets/book-shotgun/p7.png","../ipsc-regras/assets/book-shotgun/p8.png","../ipsc-regras/assets/book-shotgun/p9.png","../ipsc-regras/assets/book-shotgun/p10.png","../ipsc-regras/assets/book-shotgun/p11.png","../ipsc-regras/assets/book-shotgun/p12.png","../ipsc-regras/assets/book-shotgun/p13.png","../ipsc-regras/assets/book-shotgun/p14.png","../ipsc-regras/assets/book-shotgun/p15.png","../ipsc-regras/assets/book-shotgun/p16.png","../ipsc-regras/assets/book-shotgun/p17.png","../ipsc-regras/assets/book-shotgun/p18.png","../ipsc-regras/assets/book-shotgun/p19.png","../ipsc-regras/assets/book-shotgun/p20.png","../ipsc-regras/assets/book-shotgun/p21.png","../ipsc-regras/assets/book-shotgun/p22.png","../ipsc-regras/assets/book-shotgun/p23.png","../ipsc-regras/assets/book-shotgun/p24.png","../ipsc-regras/assets/book-shotgun/p25.png","../ipsc-regras/assets/book-shotgun/p26.png","../ipsc-regras/assets/book-shotgun/p27.png","../ipsc-regras/assets/book-shotgun/p28.png","../ipsc-regras/assets/book-shotgun/p29.png","../ipsc-regras/assets/book-shotgun/p30.png","../ipsc-regras/assets/book-shotgun/p31.png","../ipsc-regras/assets/book-shotgun/p32.png","../ipsc-regras/assets/book-shotgun/p33.png","../ipsc-regras/assets/book-shotgun/p34.png","../ipsc-regras/assets/book-shotgun/p35.png","../ipsc-regras/assets/book-shotgun/p36.png","../ipsc-regras/assets/book-shotgun/p37.png","../ipsc-regras/assets/book-shotgun/p38.png","../ipsc-regras/assets/book-shotgun/p39.png","../ipsc-regras/assets/book-shotgun/p40.png","../ipsc-regras/assets/book-shotgun/p41.png","../ipsc-regras/assets/book-shotgun/p42.png","../ipsc-regras/assets/book-shotgun/p43.png","../ipsc-regras/assets/book-shotgun/p44.png","../ipsc-regras/assets/book-shotgun/p45.png","../ipsc-regras/assets/book-shotgun/p46.png","../ipsc-regras/assets/book-shotgun/p47.png","../ipsc-regras/assets/book-shotgun/p48.png","../ipsc-regras/assets/book-shotgun/p49.png","../ipsc-regras/assets/book-shotgun/p50.webp","../ipsc-regras/assets/book-shotgun/p51.webp","../ipsc-regras/assets/book-shotgun/p52.webp","../ipsc-regras/assets/book-shotgun/p53.webp","../ipsc-regras/assets/book-shotgun/p54.webp","../ipsc-regras/assets/book-shotgun/p55.webp","../ipsc-regras/assets/book-shotgun/p56.webp","../ipsc-regras/assets/book-shotgun/p57.webp","../ipsc-regras/assets/book-shotgun/p58.png","../ipsc-regras/assets/book-shotgun/p59.png","../ipsc-regras/assets/book-shotgun/p60.webp","../ipsc-regras/assets/book-shotgun/p61.webp","../ipsc-regras/assets/book-shotgun/p62.webp","../ipsc-regras/assets/book-shotgun/p63.png","../ipsc-regras/assets/book-shotgun/p64.png","../ipsc-regras/assets/book-shotgun/p65.png","../ipsc-regras/assets/book-shotgun/p66.webp","../ipsc-regras/assets/book-shotgun/p67.png","../ipsc-regras/assets/book-shotgun/p68.png","../ipsc-regras/assets/book-shotgun/p69.webp","../ipsc-regras/assets/book-minirifle/p7.png","../ipsc-regras/assets/book-minirifle/p8.png","../ipsc-regras/assets/book-minirifle/p9.png","../ipsc-regras/assets/book-minirifle/p10.png","../ipsc-regras/assets/book-minirifle/p11.png","../ipsc-regras/assets/book-minirifle/p12.png","../ipsc-regras/assets/book-minirifle/p13.png","../ipsc-regras/assets/book-minirifle/p14.png","../ipsc-regras/assets/book-minirifle/p15.png","../ipsc-regras/assets/book-minirifle/p16.png","../ipsc-regras/assets/book-minirifle/p17.png","../ipsc-regras/assets/book-minirifle/p18.png","../ipsc-regras/assets/book-minirifle/p19.png","../ipsc-regras/assets/book-minirifle/p20.png","../ipsc-regras/assets/book-minirifle/p21.png","../ipsc-regras/assets/book-minirifle/p22.png","../ipsc-regras/assets/book-minirifle/p23.png","../ipsc-regras/assets/book-minirifle/p24.png","../ipsc-regras/assets/book-minirifle/p25.png","../ipsc-regras/assets/book-minirifle/p26.png","../ipsc-regras/assets/book-minirifle/p27.png","../ipsc-regras/assets/book-minirifle/p28.png","../ipsc-regras/assets/book-minirifle/p29.png","../ipsc-regras/assets/book-minirifle/p30.png","../ipsc-regras/assets/book-minirifle/p31.png","../ipsc-regras/assets/book-minirifle/p32.png","../ipsc-regras/assets/book-minirifle/p33.png","../ipsc-regras/assets/book-minirifle/p34.png","../ipsc-regras/assets/book-minirifle/p35.png","../ipsc-regras/assets/book-minirifle/p36.png","../ipsc-regras/assets/book-minirifle/p37.png","../ipsc-regras/assets/book-minirifle/p38.png","../ipsc-regras/assets/book-minirifle/p39.png","../ipsc-regras/assets/book-minirifle/p40.png","../ipsc-regras/assets/book-minirifle/p41.png","../ipsc-regras/assets/book-minirifle/p42.png","../ipsc-regras/assets/book-minirifle/p43.png","../ipsc-regras/assets/book-minirifle/p44.png","../ipsc-regras/assets/book-minirifle/p45.png","../ipsc-regras/assets/book-minirifle/p46.png","../ipsc-regras/assets/book-minirifle/p47.png","../ipsc-regras/assets/book-minirifle/p48.webp","../ipsc-regras/assets/book-minirifle/p49.webp","../ipsc-regras/assets/book-minirifle/p50.webp","../ipsc-regras/assets/book-minirifle/p51.webp","../ipsc-regras/assets/book-minirifle/p52.webp","../ipsc-regras/assets/book-minirifle/p53.webp","../ipsc-regras/assets/book-minirifle/p54.webp","../ipsc-regras/assets/book-minirifle/p55.webp","../ipsc-regras/assets/book-minirifle/p56.webp","../ipsc-regras/assets/book-minirifle/p57.webp","../ipsc-regras/assets/book-minirifle/p58.webp","../ipsc-regras/assets/book-minirifle/p59.png","../ipsc-regras/assets/book-minirifle/p60.webp","../ipsc-regras/assets/book-minirifle/p61.webp","../ipsc-regras/assets/book-minirifle/p62.webp","../ipsc-regras/assets/book-minirifle/p63.webp","../ipsc-regras/assets/book-minirifle/p64.webp"];
+var offlineDownloading = false;
+function offlineEls(){
+  return {bar:$("offlineBar"), text:$("offlineText"),
+          btn:$("offlineBtn"), progress:$("offlineProgress")};
+}
+function offlinePath(url){
+  try { return decodeURIComponent(new URL(url, window.location.href).pathname); }
+  catch(e){ return String(url); }
+}
+function offlineCachedPaths(cache){
+  return cache.keys().then(function(keys){
+    var set = {};
+    keys.forEach(function(req){ set[offlinePath(req.url)] = true; });
+    return set;
+  });
+}
+function offlineRender(done, total, state, message){
+  var e = offlineEls();
+  if(!e.bar) return;
+  var pct = total ? Math.round(done * 100 / total) : 0;
+  e.progress.style.width = pct + "%";
+  e.bar.classList.toggle("done", state === "done");
+  if(state === "done"){
+    e.text.innerHTML = "<b>✓ Livros baixados para offline</b> (" + done + "/" + total + " páginas).";
+    e.btn.hidden = true;
+    e.btn.disabled = true;
+    return;
+  }
+  e.btn.hidden = false;
+  if(state === "downloading"){
+    e.text.innerHTML = "<b>Baixando páginas dos livros…</b> " + done + "/" + total +
+      " (" + pct + "%). Pode trocar de aba; não feche o app.";
+    e.btn.textContent = "Baixando…";
+    e.btn.disabled = true;
+  } else if(state === "error"){
+    e.text.innerHTML = message;
+    e.btn.textContent = done > 0 ? "Continuar download" : "Baixar páginas";
+    e.btn.disabled = false;
+  } else if(done > 0){
+    e.text.innerHTML = "<b>Páginas dos livros offline:</b> " + done + "/" + total +
+      " baixadas. Baixe o restante para ver qualquer página sem internet.";
+    e.btn.textContent = "Continuar download";
+    e.btn.disabled = false;
+  } else {
+    e.text.innerHTML = "<b>Páginas dos livros offline:</b> baixe as " + total +
+      " páginas (~23 MB) para abrir o livro no estande sem internet.";
+    e.btn.textContent = "Baixar páginas";
+    e.btn.disabled = false;
+  }
+}
+function offlineRefresh(){
+  var e = offlineEls();
+  if(!e.bar) return Promise.resolve(0);
+  if(!("caches" in window)){
+    offlineRender(0, OFFLINE_BOOK_PAGES.length, "error",
+      "<b>Offline indisponível neste navegador.</b> Abra pelo app instalado para baixar as páginas dos livros.");
+    e.btn.disabled = true;
+    return Promise.resolve(0);
+  }
+  return caches.open(OFFLINE_BOOK_CACHE)
+    .then(offlineCachedPaths)
+    .then(function(set){
+      var done = OFFLINE_BOOK_PAGES.filter(function(p){
+        return !!set[offlinePath(p)];
+      }).length;
+      offlineRender(done, OFFLINE_BOOK_PAGES.length,
+        done >= OFFLINE_BOOK_PAGES.length ? "done" : "idle");
+      return done;
+    })
+    .catch(function(){
+      offlineRender(0, OFFLINE_BOOK_PAGES.length, "error",
+        "<b>Não consegui conferir o download offline.</b> Toque para tentar baixar as páginas dos livros.");
+      return 0;
+    });
+}
+function offlineRequestPersistence(){
+  try {
+    if(navigator.storage && navigator.storage.persist){
+      return navigator.storage.persist().catch(function(){ return false; });
+    }
+  } catch(e) {}
+  return Promise.resolve(false);
+}
+function offlineDownload(){
+  if(offlineDownloading) return;
+  var total = OFFLINE_BOOK_PAGES.length;
+  if(!("caches" in window)){ offlineRefresh(); return; }
+  if(navigator.onLine === false){
+    caches.open(OFFLINE_BOOK_CACHE).then(offlineCachedPaths).then(function(set){
+      var done = OFFLINE_BOOK_PAGES.filter(function(p){ return !!set[offlinePath(p)]; }).length;
+      offlineRender(done, total, "error",
+        "<b>Sem internet agora.</b> " + done + "/" + total +
+        " páginas já estão no aparelho. Conecte e toque em continuar para baixar o restante.");
+    }).catch(function(){ offlineRefresh(); });
+    return;
+  }
+  offlineDownloading = true;
+  offlineRequestPersistence();
+  caches.open(OFFLINE_BOOK_CACHE).then(function(cache){
+    return offlineCachedPaths(cache).then(function(set){
+      var missing = OFFLINE_BOOK_PAGES.filter(function(p){ return !set[offlinePath(p)]; });
+      var done = total - missing.length;
+      var failed = 0;
+      var next = 0;
+      offlineRender(done, total, done >= total ? "done" : "downloading");
+      function worker(){
+        if(next >= missing.length) return Promise.resolve();
+        var page = missing[next++];
+        return fetch(page, {cache:"reload"})
+          .then(function(response){
+            if(!response || !response.ok) throw new Error("HTTP " + (response && response.status));
+            return cache.put(page, response);
+          })
+          .then(function(){ done++; })
+          .catch(function(){ failed++; })
+          .then(function(){
+            offlineRender(done, total, "downloading");
+            return worker();
+          });
+      }
+      var workers = [];
+      for(var i = 0; i < Math.min(4, missing.length); i++) workers.push(worker());
+      return Promise.all(workers).then(function(){
+        offlineDownloading = false;
+        if(done >= total){
+          offlineRender(done, total, "done");
+        } else {
+          offlineRender(done, total, "error",
+            "<b>Download incompleto:</b> " + done + "/" + total + " páginas baixadas" +
+            (failed ? " (" + failed + " falharam)" : "") +
+            ". Conecte à internet e toque em continuar — baixa só o que falta.");
+        }
+        return done;
+      });
+    });
+  }).catch(function(){
+    offlineDownloading = false;
+    offlineRender(0, total, "error",
+      "<b>Não consegui baixar agora.</b> Confira a internet e o espaço livre, depois toque para tentar de novo.");
+  });
+}
+function initOfflineBooks(){
+  if(window.top !== window.self) document.body.classList.add("embedded");
+  var e = offlineEls();
+  if(e.btn) e.btn.addEventListener("click", offlineDownload);
+  offlineRefresh();
+}
+
 /* ---------- visualizador do livro ---------- */
 var vRule = null, vPg = 0, vZoomed = false, vLastFocus = null;
 function vSetZoom(on, focus){
@@ -10152,9 +10346,11 @@ function vRender(){
   };
   img.onerror = function(){
     $("vLoading").hidden = false;
-    $("vLoading").innerHTML = "Não carregou a página. " +
-      '<a href="' + BOOK + '" target="_blank" rel="noopener" style="color:#ffa31a;font-weight:700">Abrir o PDF oficial</a>' +
+    var pdfLink = '<a href="' + BOOK + '" target="_blank" rel="noopener" style="color:#ffa31a;font-weight:700">Abrir o PDF oficial</a>' +
       " e ir até a PDF p. " + vPg + " (Livro p. " + printed + ").";
+    $("vLoading").innerHTML = navigator.onLine === false
+      ? "Esta página ainda não foi baixada para offline. Conecte à internet, volte para a aba Regras e toque em <b>“Baixar páginas”</b> para baixar os livros. Ou " + pdfLink
+      : "Não carregou a página. Confira a internet e tente de novo; para não depender dela, toque em <b>“Baixar páginas”</b> na aba Regras. Ou " + pdfLink;
   };
   img.src = pageSrc(vPg);
 }
@@ -10190,6 +10386,7 @@ document.addEventListener("click", function(e){
   openBook(RULES[parseInt(b.dataset.book, 10)]);
 });
 
+initOfflineBooks();
 initRoute();
 </script>
 
