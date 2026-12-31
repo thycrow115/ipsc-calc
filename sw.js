@@ -3,7 +3,7 @@
    site vizinho /ipsc-regras/assets/ e entram em cache sob demanda. */
 'use strict';
 
-var VERSION = 'v2';
+var VERSION = 'v3';
 var CORE_CACHE = 'alvarez-ipsc-core-' + VERSION;
 /* Nome estável de propósito: atualizar o app não pode apagar os
    ~23 MB de páginas já baixadas para offline. */
